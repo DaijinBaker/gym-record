@@ -10,12 +10,10 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
 import { Colors, FontSize, Spacing, Radius } from '../../src/constants/theme';
 import { WEIGHT_UNIT } from '../../src/constants/units';
 import { useSessionStore } from '../../src/store/sessionStore';
 import { SessionExercise, LoggedSet } from '../../src/types';
-import { formatCountdown } from '../../src/utils/format';
 
 function parseFloatOrNull(text: string): number | null {
   if (text.trim() === '') return null;
@@ -28,8 +26,6 @@ function parseIntOrNull(text: string): number | null {
   const n = parseInt(text, 10);
   return Number.isNaN(n) ? null : n;
 }
-
-type RestTimer = { exerciseId: string; setId: string; remaining: number };
 
 function SetRow({
   set,
@@ -140,16 +136,6 @@ export default function ActiveSessionScreen() {
     useSessionStore();
   const session = sessions.find((s) => s.id === id);
 
-  const [restTimer, setRestTimer] = useState<RestTimer | null>(null);
-
-  useEffect(() => {
-    if (!restTimer || restTimer.remaining <= 0) return;
-    const t = setInterval(() => {
-      setRestTimer((prev) => (prev ? { ...prev, remaining: prev.remaining - 1 } : prev));
-    }, 1000);
-    return () => clearInterval(t);
-  }, [restTimer]);
-
   if (!session) {
     return (
       <SafeAreaView style={styles.container}>
@@ -175,10 +161,9 @@ export default function ActiveSessionScreen() {
       }),
     });
     if (!wasCompleted && exercise.restTimeSeconds > 0) {
-      setRestTimer({
-        exerciseId: exercise.id,
-        setId: set.id,
-        remaining: exercise.restTimeSeconds,
+      router.push({
+        pathname: '/session/timer',
+        params: { seconds: String(exercise.restTimeSeconds), exerciseName: exercise.name },
       });
     }
   }
@@ -210,10 +195,6 @@ export default function ActiveSessionScreen() {
     ]);
   }
 
-  const restExercise = restTimer
-    ? session.exercises.find((e) => e.id === restTimer.exerciseId)
-    : null;
-
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
@@ -225,18 +206,6 @@ export default function ActiveSessionScreen() {
           <Text style={styles.finishText}>Finish</Text>
         </TouchableOpacity>
       </View>
-
-      {restTimer && restExercise && (
-        <View style={styles.restBanner}>
-          <Ionicons name="time-outline" size={18} color={Colors.primary} />
-          <Text style={styles.restBannerText}>
-            Resting · {restExercise.name} · {formatCountdown(restTimer.remaining)}
-          </Text>
-          <TouchableOpacity onPress={() => setRestTimer(null)}>
-            <Text style={styles.restSkipText}>Skip</Text>
-          </TouchableOpacity>
-        </View>
-      )}
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {session.exercises.map((exercise, index) => (
@@ -285,19 +254,6 @@ const styles = StyleSheet.create({
   },
   finishText: { color: Colors.primary, fontWeight: '700', fontSize: FontSize.md },
   backBtn: { padding: Spacing.xs },
-
-  restBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Colors.surfaceElevated,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  restBannerText: { flex: 1, color: Colors.text, fontSize: FontSize.sm, fontWeight: '600' },
-  restSkipText: { color: Colors.primary, fontWeight: '700', fontSize: FontSize.sm },
 
   scroll: { padding: Spacing.md },
   exerciseCard: {
