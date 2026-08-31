@@ -165,7 +165,15 @@ export default function ActiveSessionScreen() {
 
   function handleCompleteSet(exercise: SessionExercise, set: LoggedSet) {
     const wasCompleted = set.completed;
-    updateSet(session!.id, exercise.id, set.id, { completed: !wasCompleted });
+    updateSet(session!.id, exercise.id, set.id, {
+      completed: !wasCompleted,
+      // Checking off a set whose fields were never typed into means "did it as planned" —
+      // fall back to the target so it isn't recorded as an empty/skipped set.
+      ...(!wasCompleted && {
+        weight: set.weight ?? set.targetWeight,
+        reps: set.reps ?? set.targetReps,
+      }),
+    });
     if (!wasCompleted && exercise.restTimeSeconds > 0) {
       setRestTimer({
         exerciseId: exercise.id,
